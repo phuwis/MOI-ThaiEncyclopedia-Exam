@@ -1,0 +1,59 @@
+# ─── dependencies / build ───────────────────────────
+node_modules
+.pnpm-store/
+.next
+out/
+dist
+.turbo
+*.tsbuildinfo
+next-env.d.ts
+.eslintcache
+
+# Prisma client ที่สร้างใหม่ได้
+src/generated
+
+# ─── env (เก็บไว้แค่ตัวอย่าง) ─────────────────────────
+.env
+.env.local
+.env.*
+!.env.example
+
+# ─── ข้อมูลจริง (ห้ามขึ้น Git) ─────────────────────────
+# ไฟล์อัปโหลด
+storage/
+apps/*/storage/
+# ไฟล์ข้อสอบ/ผลสอบ (มีเฉลยและข้อมูลผู้สอบ) — นำเข้าผ่าน dashboard แทน
+*.xlsx
+*.xls
+*.csv
+# backup ฐานข้อมูล
+*.sql
+*.dump
+*.backup
+# ยกเว้น: migration ของ Prisma ต้องขึ้น Git
+!packages/db/prisma/migrations/**/*.sql
+
+# ─── ใบรับรอง / กุญแจ ────────────────────────────────
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# ─── test ───────────────────────────────────────────
+coverage
+playwright-report/
+test-results/
+
+# ─── editor (เก็บเฉพาะที่ใช้ร่วมกันทั้งทีม) ───────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+
+# ─── ไฟล์ขยะจาก OS / log ─────────────────────────────
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*.log

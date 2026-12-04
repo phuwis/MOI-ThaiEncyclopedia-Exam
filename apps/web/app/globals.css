@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* ให้ Tailwind สแกน class ใน packages/ui ด้วย */
+@source "../../../packages/ui/src";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #1c1626;
+  --card: #ffffff;
+  --card-foreground: #1c1626;
+  --muted: #f4f1f8;
+  --muted-foreground: #6b6478;
+  --primary: #5b2a86;
+  --primary-foreground: #ffffff;
+  --secondary: #efe8f6;
+  --secondary-foreground: #3d1a5c;
+  --accent: #c9a227;
+  --destructive: #c62828;
+  --border: #e6e0ee;
+  --input: #ddd5e8;
+  --ring: #7b45ad;
+  --brand-dark: #1a0830;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-dark: var(--brand-dark);
+  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-cert: "Sarabun", "IBM Plex Sans Thai", serif;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    line-height: 1.6;
+  }
+}
+
+/* เนื้อหาบทความ (markdown แบบง่าย) */
+.prose-th h2 { @apply mt-6 mb-2 text-xl font-semibold; }
+.prose-th h3 { @apply mt-4 mb-2 text-lg font-semibold; }
+.prose-th p { @apply my-3 leading-8; }
+.prose-th ul { @apply my-3 list-disc space-y-1 pl-6; }
+.prose-th ol { @apply my-3 list-decimal space-y-1 pl-6; }
+.prose-th a { @apply text-primary underline underline-offset-4; }

@@ -1,0 +1,368 @@
+// ระบบข้อสอบออนไลน์สารานุกรมไทย
+// หลักการ:
+// - ไม่เก็บเลขบัตรประชาชนเต็ม: เก็บ HMAC (pidHash) ไว้ค้นหา + 4 หลักท้ายไว้แสดงแบบปิดบัง
+// - 1 รอบสอบ (ExamRound) = สารานุกรมไทย 1 ปี ผูกทั้งข้อสอบ เนื้อหา และแบบใบประกาศ
+// - คำตอบของแต่ละคนเก็บ snapshot ของข้อสอบไว้ แก้ข้อสอบภายหลังคะแนนเดิมไม่เปลี่ยน
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+// Prisma 7: URL อยู่ใน prisma.config.ts และ runtime ใช้ driver adapter (@prisma/adapter-pg)
+// ไม่ต้องโหลด query engine แบบ binary ตอนรัน (เหมาะกับเซิร์ฟเวอร์ที่ออกเน็ตได้จำกัด)
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────── ผู้ใช้ ───────────────────────────
+
+enum ExamineeStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// ผู้สอบ (login ด้วย ThaID)
+model Examinee {
+  id          String         @id @default(cuid())
+  /// HMAC-SHA256(เลขบัตร, PID_PEPPER) — ใช้ค้นหา ไม่สามารถย้อนกลับเป็นเลขบัตรได้
+  pidHash     String         @unique
+  /// 4 หลักท้ายของเลขบัตร ไว้แสดงแบบ x-xxxx-xxxxx-12-3
+  pidLast4    String
+  /// OIDC subject จากผู้ให้บริการ
+  oidcSub     String?        @unique
+  title       String?
+  firstName   String
+  lastName    String
+  /// เก็บแค่ปีเกิด (ค.ศ.) และจังหวัด เพื่อทำสถิติภาพรวม
+  birthYear   Int?
+  province    String?
+  status      ExamineeStatus @default(ACTIVE)
+  /// เวลายอมรับประกาศความเป็นส่วนตัว (null = ยังไม่ยอมรับ)
+  consentAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  lastLoginAt DateTime?
+
+  attempts     Attempt[]
+  certificates Certificate[]
+  events       Event[]
+
+  @@index([province])
+  @@index([birthYear])
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  EXAM_MANAGER
+  CONTENT_MANAGER
+  VIEWER
+}
+
+/// ผู้ดูแลระบบ (หลังบ้าน)
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         AdminRole @default(VIEWER)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  auditLogs  AuditLog[]
+  importJobs ImportJob[]
+}
+
+// ─────────────────────────── รอบสอบ / ข้อสอบ ───────────────────────────
+
+enum RoundStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// รอบสอบ 1 รอบ = สารานุกรมไทย 1 ปี
+model ExamRound {
+  id               String      @id @default(cuid())
+  /// ปี พ.ศ. เช่น 2569
+  year             Int
+  slug             String      @unique
+  title            String
+  description      String?
+  status           RoundStatus @default(DRAFT)
+  opensAt          DateTime
+  closesAt         DateTime
+
+  // กติกา
+  /// จำนวนข้อที่สุ่มออกต่อครั้ง (คลังข้อสอบควรมีมากกว่านี้)
+  questionCount    Int         @default(20)
+  /// เกณฑ์ผ่าน (%)
+  passPercent      Int         @default(60)
+  /// เวลาทำข้อสอบ (นาที) null = ไม่จำกัด
+  timeLimitMinutes Int?        @default(30)
+  /// จำนวนครั้งสูงสุดที่สอบได้ (รวมครั้งที่ผ่าน) null = ไม่จำกัด
+  maxAttempts      Int?
+  /// ต้องรอกี่นาทีก่อนสอบใหม่หลังไม่ผ่าน
+  cooldownMinutes  Int         @default(0)
+  shuffleChoices   Boolean     @default(true)
+  /// แสดงเฉลยหลังส่ง (ระวังเฉลยหลุด)
+  showAnswers      Boolean     @default(false)
+  /// ต้องดูเนื้อหาครบก่อนสอบไหม
+  requireContent   Boolean     @default(false)
+
+  /// แบบใบประกาศของรอบนี้ (ดู CertificateTemplate ใน @exam/core)
+  certificate      Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  questions    Question[]
+  attempts     Attempt[]
+  certificates Certificate[]
+  pages        ContentPage[]
+  importJobs   ImportJob[]
+
+  @@index([status, opensAt])
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  roundId     String
+  /// รหัสข้อ (ใช้จับคู่ตอน import Excel ซ้ำ) ไม่ซ้ำภายในรอบ
+  code        String
+  text        String
+  imageUrl    String?
+  explanation String?
+  /// หมวด/บทในสารานุกรม ใช้ทำสถิติรายหมวด
+  category    String?
+  active      Boolean  @default(true)
+  /// เพิ่มขึ้นทุกครั้งที่แก้
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  round   ExamRound     @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  choices Choice[]
+  items   AttemptItem[]
+
+  @@unique([roundId, code])
+  @@index([roundId, active])
+}
+
+model Choice {
+  id         String  @id @default(cuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+  order      Int
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+// ─────────────────────────── การสอบ ───────────────────────────
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  /// หมดเวลา ระบบส่งให้อัตโนมัติ
+  EXPIRED
+}
+
+model Attempt {
+  id          String        @id @default(cuid())
+  examineeId  String
+  roundId     String
+  status      AttemptStatus @default(IN_PROGRESS)
+  startedAt   DateTime      @default(now())
+  /// เวลาหมดเขต (คิดฝั่งเซิร์ฟเวอร์) null = ไม่จำกัดเวลา
+  expiresAt   DateTime?
+  submittedAt DateTime?
+  score       Int?
+  total       Int
+  percent     Float?
+  passed      Boolean?
+  /// ข้อมูลอุปกรณ์แบบหยาบ (mobile/desktop) สำหรับสถิติ
+  device      String?
+
+  examinee    Examinee      @relation(fields: [examineeId], references: [id], onDelete: Cascade)
+  round       ExamRound     @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  items       AttemptItem[]
+  certificate Certificate?
+
+  @@index([examineeId, roundId])
+  @@index([roundId, status])
+  @@index([status, expiresAt])
+}
+
+/// คำถาม 1 ข้อในการสอบ 1 ครั้ง
+model AttemptItem {
+  id               String    @id @default(cuid())
+  attemptId        String
+  questionId       String
+  order            Int
+  /// ลำดับตัวเลือกที่ผู้สอบเห็น (choice id)
+  choiceOrder      String[]
+  /// snapshot ของคำถามตอนเริ่มสอบ (รวมเฉลย) — ใช้ตรวจคะแนนเสมอ
+  snapshot         Json
+  selectedChoiceId String?
+  isCorrect        Boolean?
+  answeredAt       DateTime?
+  /// เวลารวมที่ใช้กับข้อนี้ (ms) จากฝั่ง client
+  timeSpentMs      Int       @default(0)
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, order])
+  @@index([questionId])
+}
+
+/// ใบประกาศ — 1 คน ต่อ 1 รอบ
+model Certificate {
+  id           String    @id @default(cuid())
+  /// เลขที่ใบประกาศ เช่น ENC2569-000123
+  number       String    @unique
+  /// รหัสสั้นสำหรับ QR ตรวจสอบ
+  verifyCode   String    @unique
+  examineeId   String
+  roundId      String
+  attemptId    String    @unique
+  /// ชื่อที่พิมพ์บนใบ ณ วันที่ออก
+  displayName  String
+  issuedAt     DateTime  @default(now())
+  printCount   Int       @default(0)
+  lastPrintedAt DateTime?
+  revokedAt    DateTime?
+  revokeReason String?
+
+  examinee Examinee  @relation(fields: [examineeId], references: [id], onDelete: Cascade)
+  round    ExamRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  attempt  Attempt   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([examineeId, roundId])
+  @@index([roundId, issuedAt])
+}
+
+/// ตัวนับเลขที่ใบประกาศต่อรอบ (กันเลขซ้ำเมื่อออกพร้อมกัน)
+model CertificateCounter {
+  roundId String @id
+  value   Int    @default(0)
+}
+
+// ─────────────────────────── เนื้อหา ───────────────────────────
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// หน้าเนื้อหาแบบบล็อก (hero, ข้อความ, วิดีโอ YouTube, ภาพ ฯลฯ)
+model ContentPage {
+  id              String     @id @default(cuid())
+  roundId         String?
+  slug            String     @unique
+  title           String
+  summary         String?
+  coverUrl        String?
+  status          PageStatus @default(DRAFT)
+  /// บล็อกฉบับร่าง (แก้ได้โดยไม่กระทบหน้าที่เผยแพร่)
+  draftBlocks     Json
+  /// บล็อกฉบับเผยแพร่
+  publishedBlocks Json?
+  publishedAt     DateTime?
+  sortOrder       Int        @default(0)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  round ExamRound? @relation(fields: [roundId], references: [id], onDelete: SetNull)
+
+  @@index([roundId, status, sortOrder])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  /// path ภายใน STORAGE_DIR
+  key       String   @unique
+  filename  String
+  mimeType  String
+  size      Int
+  alt       String?
+  createdAt DateTime @default(now())
+}
+
+// ─────────────────────────── สถิติ / log ───────────────────────────
+
+enum EventType {
+  PAGE_VIEW
+  CONTENT_VIEW
+  VIDEO_PROGRESS
+  LOGIN
+  EXAM_START
+  EXAM_SUBMIT
+  CERT_ISSUE
+  CERT_PRINT
+  CERT_VERIFY
+}
+
+/// เหตุการณ์สำหรับ analytics (ไม่เก็บข้อมูลส่วนบุคคลใน meta)
+model Event {
+  id         String    @id @default(cuid())
+  type       EventType
+  /// cookie แบบสุ่ม ไม่ผูกตัวตน
+  sessionId  String?
+  examineeId String?
+  roundId    String?
+  path       String?
+  /// เช่น { pageId, videoId, percent, device, referrer }
+  meta       Json?
+  createdAt  DateTime  @default(now())
+
+  examinee Examinee? @relation(fields: [examineeId], references: [id], onDelete: SetNull)
+
+  @@index([type, createdAt])
+  @@index([roundId, type])
+  @@index([sessionId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+enum ImportStatus {
+  PREVIEWED
+  COMPLETED
+  FAILED
+}
+
+model ImportJob {
+  id        String       @id @default(cuid())
+  roundId   String
+  adminId   String?
+  filename  String
+  status    ImportStatus
+  total     Int          @default(0)
+  created   Int          @default(0)
+  updated   Int          @default(0)
+  errors    Json?
+  createdAt DateTime     @default(now())
+
+  round ExamRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+}
