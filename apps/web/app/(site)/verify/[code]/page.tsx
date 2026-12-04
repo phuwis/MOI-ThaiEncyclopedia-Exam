@@ -21,7 +21,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
 
   return (
     <div className="mx-auto max-w-lg px-4 py-16">
-      <div className={`rounded-2xl border p-8 text-center ${valid ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
+      <div className={`rounded-2xl border p-8 text-center ${valid ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40"}`}>
         {valid ? <BadgeCheck className="mx-auto size-14 text-emerald-600" /> : <ShieldX className="mx-auto size-14 text-red-500" />}
         <h1 className="mt-3 text-2xl font-bold">{valid ? "เกียรติบัตรนี้ถูกต้อง" : cert ? "เกียรติบัตรนี้ถูกเพิกถอนแล้ว" : "ไม่พบเกียรติบัตร"}</h1>
         {cert && (

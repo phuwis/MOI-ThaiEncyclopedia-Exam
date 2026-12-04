@@ -175,7 +175,7 @@ export function ExamRunner({
             {saveState === "error" && (<><CloudOff className="size-3.5 text-red-600" /> ยังไม่ได้บันทึก (จะลองใหม่)</>)}
           </span>
           {remaining !== null && (
-            <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm font-semibold tabular-nums", lowTime ? "bg-red-100 text-red-700" : "bg-muted")}>
+            <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm font-semibold tabular-nums", lowTime ? "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300" : "bg-muted")}>
               <Clock className="size-4" /> {formatClock(remaining)}
             </span>
           )}

@@ -34,7 +34,7 @@ export default async function LearnPage({ params }: { params: Params }) {
   const next = siblings[idx + 1];
 
   return (
-    <article className="mx-auto max-w-6xl px-4 py-10">
+    <article className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 md:px-8">
       <TrackPageView type="CONTENT_VIEW" roundId={page.roundId} pageId={page.id} />
       <Link href="/learn" className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> เนื้อหาทั้งหมด

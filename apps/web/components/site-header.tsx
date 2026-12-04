@@ -1,72 +1,59 @@
 import Link from "next/link";
-import { BookOpenText, LogIn, LogOut, Menu, UserRound } from "lucide-react";
-import { Button, buttonVariants, cn } from "@exam/ui";
+import { BookOpenText, LogIn, LogOut, UserRound } from "lucide-react";
 import { auth } from "@/auth";
 import { logout } from "@/lib/actions/auth";
+import { BookshelfStrip } from "./bookshelf-strip";
+import { PublicNav } from "./public-nav";
+import { ThemeToggle } from "./theme-toggle";
 
-const NAV = [
-  { href: "/", label: "หน้าแรก" },
-  { href: "/learn", label: "ศึกษาเนื้อหา" },
-  { href: "/exam", label: "ทำข้อสอบ" },
-  { href: "/history", label: "ประวัติการสอบ" },
-  { href: "/verify", label: "ตรวจสอบเกียรติบัตร" },
-];
-
+/** Header หน้าผู้สอบ — สไตล์เดียวกับเว็บห้องสมุด: โปร่งแสง + ลายชั้นหนังสือจางๆ เต็มความกว้าง */
 export async function SiteHeader() {
   const session = await auth();
   const user = session?.user?.kind === "examinee" ? session.user : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-brand-dark text-white">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-        <Link href="/" className="flex items-center gap-2 font-semibold">
-          <span className="grid size-9 place-items-center rounded-lg bg-accent text-brand-dark">
+    <header className="sticky top-0 z-50 w-full overflow-hidden border-b border-slate-200/80 bg-background/80 backdrop-blur-md dark:border-slate-800/80">
+      {/* ชั้นหนังสือเต็มความกว้าง header (จางมาก) */}
+      <BookshelfStrip className="pointer-events-none absolute inset-0 size-full opacity-[0.1] dark:opacity-[0.16]" />
+
+      <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6 md:px-8">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-purple-700 to-purple-900 text-amber-200 shadow-sm ring-1 ring-purple-900/20">
             <BookOpenText className="size-5" />
           </span>
-          <span className="leading-tight">
-            ทดสอบความรู้สารานุกรมไทย
-            <span className="block text-[11px] font-normal text-white/60">กระทรวงมหาดไทย</span>
+          <span className="hidden min-w-0 leading-tight sm:block">
+            <span className="block truncate text-sm font-bold text-foreground">ทดสอบความรู้สารานุกรมไทย</span>
+            <span className="block truncate text-[11px] text-muted-foreground">กระทรวงมหาดไทย</span>
           </span>
         </Link>
 
-        <nav className="ml-6 hidden items-center gap-1 lg:flex">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-md px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          <PublicNav />
+          <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
+          <ThemeToggle />
           {user ? (
-            <>
-              <span className="hidden items-center gap-1.5 text-sm text-white/80 sm:flex">
-                <UserRound className="size-4" /> {user.name}
+            <form action={logout} className="flex items-center">
+              <span className="hidden max-w-44 items-center gap-1.5 truncate px-2 text-xs font-medium text-foreground/80 2xl:flex">
+                <UserRound className="size-4 shrink-0" /> <span className="truncate">{user.name}</span>
               </span>
-              <form action={logout}>
-                <Button variant="ghost" size="sm" className="text-white hover:bg-white/10">
-                  <LogOut /> <span className="hidden sm:inline">ออกจากระบบ</span>
-                </Button>
-              </form>
-            </>
+              <button
+                aria-label="ออกจากระบบ"
+                title={`ออกจากระบบ (${user.name})`}
+                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-foreground/80 transition-colors hover:bg-primary/10 hover:text-foreground"
+              >
+                <LogOut className="size-4" />
+              </button>
+            </form>
           ) : (
-            <Link href="/login" className={cn(buttonVariants({ size: "sm" }), "bg-accent text-brand-dark hover:bg-accent/90")}>
-              <LogIn /> เข้าสู่ระบบ
+            <Link
+              href="/login"
+              aria-label="เข้าสู่ระบบ"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-400 px-2.5 text-xs font-semibold text-purple-950 shadow-sm transition-colors hover:bg-amber-300 sm:px-3"
+            >
+              <LogIn className="size-4" />
+              <span className="hidden md:inline">เข้าสู่ระบบ</span>
             </Link>
           )}
-
-          <details className="relative lg:hidden">
-            <summary className="list-none rounded-md p-2 hover:bg-white/10 [&::-webkit-details-marker]:hidden" aria-label="เมนู">
-              <Menu className="size-5" />
-            </summary>
-            <nav className="absolute right-0 mt-2 w-56 rounded-xl border bg-background p-2 text-foreground shadow-lg">
-              {NAV.map((n) => (
-                <Link key={n.href} href={n.href} className="block rounded-md px-3 py-2 text-sm hover:bg-muted">
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
-          </details>
         </div>
       </div>
     </header>

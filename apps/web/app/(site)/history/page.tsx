@@ -55,7 +55,7 @@ export default async function HistoryPage() {
                   )}
                 </header>
                 {cert && (
-                  <p className="flex items-center gap-2 border-b bg-emerald-50/60 px-5 py-2 text-sm text-emerald-800">
+                  <p className="flex items-center gap-2 border-b bg-emerald-50/60 px-5 py-2 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
                     <Award className="size-4" /> เกียรติบัตรเลขที่ {cert.number} ออกเมื่อ {formatThaiDate(cert.issuedAt)}
                   </p>
                 )}

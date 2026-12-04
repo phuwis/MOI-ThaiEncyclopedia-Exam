@@ -24,9 +24,9 @@ export default async function ResultPage({ params }: { params: Promise<{ attempt
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
-      <div className={cn("rounded-3xl p-8 text-center", passed ? "bg-emerald-50" : "bg-red-50")}>
+      <div className={cn("rounded-3xl p-8 text-center", passed ? "bg-emerald-50 dark:bg-emerald-950/40" : "bg-red-50 dark:bg-red-950/40")}>
         {passed ? <Award className="mx-auto size-14 text-emerald-600" /> : <XCircle className="mx-auto size-14 text-red-500" />}
-        <h1 className={cn("mt-3 text-3xl font-bold", passed ? "text-emerald-800" : "text-red-700")}>
+        <h1 className={cn("mt-3 text-3xl font-bold", passed ? "text-emerald-800 dark:text-emerald-300" : "text-red-700 dark:text-red-300")}>
           {passed ? "ยินดีด้วย คุณผ่านการทดสอบ" : "ยังไม่ผ่านการทดสอบ"}
         </h1>
         {attempt.status === "EXPIRED" && <p className="mt-1 text-sm text-muted-foreground">ระบบส่งคำตอบให้อัตโนมัติเมื่อหมดเวลา</p>}
@@ -72,7 +72,7 @@ export default async function ResultPage({ params }: { params: Promise<{ attempt
                       const c = byId.get(cid);
                       if (!c) return null;
                       return (
-                        <li key={cid} className={cn(c.isCorrect && "font-semibold text-emerald-700", cid === it.selectedChoiceId && !c.isCorrect && "text-red-600 line-through")}>
+                        <li key={cid} className={cn(c.isCorrect && "font-semibold text-emerald-700 dark:text-emerald-400", cid === it.selectedChoiceId && !c.isCorrect && "text-red-600 line-through")}>
                           {LETTERS[i]}. {c.text}
                         </li>
                       );

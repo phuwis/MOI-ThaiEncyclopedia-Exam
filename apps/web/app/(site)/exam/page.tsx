@@ -40,12 +40,12 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
       {error && <Alert variant="destructive" className="mt-6">{error}</Alert>}
 
       {certificate ? (
-        <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+        <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/40">
           <div className="flex items-start gap-3">
             <Award className="size-8 shrink-0 text-emerald-700" />
             <div>
-              <p className="text-lg font-semibold text-emerald-900">คุณผ่านการทดสอบรอบนี้แล้ว</p>
-              <p className="text-sm text-emerald-800">เกียรติบัตรเลขที่ {certificate.number}</p>
+              <p className="text-lg font-semibold text-emerald-900 dark:text-emerald-200">คุณผ่านการทดสอบรอบนี้แล้ว</p>
+              <p className="text-sm text-emerald-800 dark:text-emerald-300">เกียรติบัตรเลขที่ {certificate.number}</p>
               <Link href={`/certificates/${certificate.number}`} className={cn(buttonVariants(), "mt-4")}>
                 พิมพ์เกียรติบัตร
               </Link>

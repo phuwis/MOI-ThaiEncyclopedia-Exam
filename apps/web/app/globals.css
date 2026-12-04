@@ -3,7 +3,11 @@
 /* ให้ Tailwind สแกน class ใน packages/ui ด้วย */
 @source "../../../packages/ui/src";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * โหมดมืด: เปิดด้วย data-theme="dark" บน <html> (ThemeToggle)
+ * มีผลเฉพาะใน .site-theme (หน้าผู้สอบ) — หลังบ้านและเกียรติบัตรเป็นสีสว่างเสมอ
+ */
+@custom-variant dark (&:where([data-theme="dark"] .site-theme, [data-theme="dark"] .site-theme *));
 
 :root {
   --background: #ffffff;
@@ -22,6 +26,24 @@
   --input: #ddd5e8;
   --ring: #7b45ad;
   --brand-dark: #1a0830;
+}
+
+[data-theme="dark"] .site-theme {
+  --background: #100818;
+  --foreground: #efe9f6;
+  --card: #1a1026;
+  --card-foreground: #efe9f6;
+  --muted: #231733;
+  --muted-foreground: #a99cbb;
+  --primary: #a46fd6;
+  --primary-foreground: #12061f;
+  --secondary: #2a1a3d;
+  --secondary-foreground: #e9dcf7;
+  --accent: #d4b03a;
+  --border: #2e2140;
+  --input: #3a2a50;
+  --ring: #b98be0;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -66,3 +88,22 @@
 .prose-th ul { @apply my-3 list-disc space-y-1 pl-6; }
 .prose-th ol { @apply my-3 list-decimal space-y-1 pl-6; }
 .prose-th a { @apply text-primary underline underline-offset-4; }
+
+/*
+ * Reveal: ค่อยๆ ปรากฏเมื่อเลื่อนมาถึง (components/parallax.tsx)
+ * ซ่อนเฉพาะเมื่อมี JS (.js) และผู้ใช้ไม่ได้ตั้ง "ลดการเคลื่อนไหว"
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+    transition:
+      opacity 0.7s ease,
+      transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .js [data-reveal][data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+}
